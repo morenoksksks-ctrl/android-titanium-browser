@@ -8,7 +8,7 @@
 #
 # Usage: plus/ci/stage.sh <arch: arm64|x64> <stage number>
 # Env:   RUN_ID, GITHUB_REPOSITORY, GH_TOKEN, JOB_START (epoch seconds),
-#        VANADIUM_REF (optional), TPLUS_* signing secrets, UBO_CRX_KEY
+#        VANADIUM_REF (optional), TPLUS_KEYS (signing keys secret)
 
 set -euo pipefail
 
@@ -25,6 +25,20 @@ log() { echo "::notice::[Titanium+ $ARCH stage $STAGE] $*"; }
 out() { echo "$1=$2" >> "${GITHUB_OUTPUT:-/dev/null}"; }
 
 out done false
+
+# ---------------------------------------------------------------- keys
+# The APK signing key and the uBlock Origin packing key come from the
+# TPLUS_KEYS repository secret (base64 of a tar with the key files).
+KEYS="$RUNNER_TEMP/tplus-keys"
+if [ -z "${TPLUS_KEYS:-}" ]; then
+  echo "::error::Falta o segredo TPLUS_KEYS (Settings > Secrets and variables > Actions)."
+  exit 1
+fi
+mkdir -p "$KEYS" && chmod 700 "$KEYS"
+printf '%s' "$TPLUS_KEYS" | base64 -d | tar -x -C "$KEYS"
+export TPLUS_KEY_ALIAS=$(cat "$KEYS/key_alias")
+export TPLUS_KEYSTORE_PASS=$(cat "$KEYS/keystore.pass")
+UBO_KEY_FILE="$KEYS/ubo_crx_key.pem"
 
 # ---------------------------------------------------------------- tools
 export DEBIAN_FRONTEND=noninteractive
@@ -93,14 +107,8 @@ prepare() {
   pushd chromium/src >/dev/null
 
   # uBlock Origin, bundled the same way as Titanium's own extension.
-  if [ -n "${UBO_CRX_KEY:-}" ]; then
-    printf '%s\n' "$UBO_CRX_KEY" > "$RUNNER_TEMP/ubo.pem"
-    python3 "$PLUS/ubo/bundle_ubo.py" "$RUNNER_TEMP/ublock.crx" --key "$RUNNER_TEMP/ubo.pem"
-    python3 "$ROOT/extensions/bundle.py" "$ROOT/extensions/dist" ublock "file://$RUNNER_TEMP/ublock.crx"
-    rm -f "$RUNNER_TEMP/ubo.pem"
-  else
-    echo "::warning::UBO_CRX_KEY secret missing: building without bundled uBlock Origin"
-  fi
+  python3 "$PLUS/ubo/bundle_ubo.py" "$RUNNER_TEMP/ublock.crx" --key "$UBO_KEY_FILE"
+  python3 "$ROOT/extensions/bundle.py" "$ROOT/extensions/dist" ublock "file://$RUNNER_TEMP/ublock.crx"
 
   # Titanium's patch.sh is written for a shell that keeps going on errors.
   set +eu
@@ -148,13 +156,11 @@ package() {
   export PATH=$PWD/third_party/jdk/current/bin:$PATH
   local apksigner
   apksigner=$(find third_party/android_sdk/public/build-tools -name apksigner | sort | tail -n1)
-  printf '%s' "$TPLUS_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
   mkdir -p "$ROOT/dist"
   local name="TitaniumPlus-$VERSION-$ARCH.apk"
-  "$apksigner" sign --ks "$RUNNER_TEMP/release.jks" --ks-pass env:TPLUS_KEYSTORE_PASS \
+  "$apksigner" sign --ks "$KEYS/titaniumplus.jks" --ks-pass env:TPLUS_KEYSTORE_PASS \
     --key-pass env:TPLUS_KEYSTORE_PASS --ks-key-alias "$TPLUS_KEY_ALIAS" \
     --out "$ROOT/dist/$name" "$apk"
-  rm -f "$RUNNER_TEMP/release.jks"
   popd >/dev/null
   log "built $name"
   out apk "dist/$name"

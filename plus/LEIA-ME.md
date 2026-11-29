@@ -41,7 +41,7 @@ As mudanças ficam todas em `plus/`:
 - `plus/ubo/bundle_ubo.py` — baixa e empacota o uBlock Origin.
 - `plus/ci/` — scripts das etapas de compilação.
 
-Segredos usados pelo Actions (Settings → Secrets → Actions):
-`TPLUS_KEYSTORE_B64`, `TPLUS_KEYSTORE_PASS`, `TPLUS_KEY_ALIAS` (assinatura do
-APK; se mudarem, é preciso desinstalar e reinstalar) e `UBO_CRX_KEY`
-(identidade do uBlock Origin embutido).
+A chave que assina o APK e a chave do uBlock Origin embutido ficam no segredo
+`TPLUS_KEYS` (Settings → Secrets and variables → Actions), nunca no código.
+Guarde uma cópia: se a chave de assinatura mudar, é preciso desinstalar e
+reinstalar o app.
