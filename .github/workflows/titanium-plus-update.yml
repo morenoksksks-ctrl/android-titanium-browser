@@ -1,0 +1,44 @@
+# Titanium+ : once a day, checks whether Vanadium (the Chromium base used by
+# Titanium) has a new version. If so, pulls Titanium's latest changes and
+# starts a build of the new version.
+name: Titanium+ verificar atualizações
+
+on:
+  schedule:
+    - cron: '17 9 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trazer mudanças do Titanium original
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X POST "repos/$GITHUB_REPOSITORY/merge-upstream" -f branch=main \
+            || echo "::warning::Não deu para sincronizar com o Titanium automaticamente (peça ao Claude para atualizar)."
+      - name: Ver se há versão nova
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          latest=$(git ls-remote --tags https://github.com/GrapheneOS/Vanadium.git \
+            | awk -F/ '{print $3}' | grep -v '\^{}' | sort -V | tail -n1)
+          chromium=$(echo "$latest" | grep -o '^[0-9]\+\(\.[0-9]\+\)\{3\}')
+          echo "Vanadium mais novo: $latest (Chromium $chromium)"
+          if gh release list -R "$GITHUB_REPOSITORY" --limit 100 --json tagName --jq '.[].tagName' \
+              | grep -q "^v${chromium}-plus\."; then
+            echo "Já existe uma versão do Titanium+ para o Chromium $chromium."
+            exit 0
+          fi
+          if gh run list -R "$GITHUB_REPOSITORY" --workflow titanium-plus.yml --status in_progress \
+              --json databaseId --jq 'length' | grep -qv '^0$'; then
+            echo "Já existe uma compilação em andamento."
+            exit 0
+          fi
+          echo "::notice::Nova versão $chromium: iniciando compilação."
+          gh workflow run titanium-plus.yml -R "$GITHUB_REPOSITORY" -f vanadium="$latest"

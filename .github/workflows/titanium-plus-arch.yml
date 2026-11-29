@@ -1,0 +1,342 @@
+# Titanium+ : builds one architecture in resumable stages (see plus/ci/stage.sh).
+# Called by titanium-plus.yml; not meant to be run directly.
+name: Titanium+ (arquitetura)
+
+on:
+  workflow_call:
+    inputs:
+      arch:
+        type: string
+        required: true
+      vanadium:
+        type: string
+        required: false
+        default: ''
+    outputs:
+      version:
+        value: ${{ jobs.result.outputs.version }}
+
+permissions:
+  contents: write
+
+jobs:
+  s1:
+    name: ${{ inputs.arch }} etapa 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 358
+    outputs:
+      done: ${{ steps.build.outputs.done }}
+      version: ${{ steps.build.outputs.version }}
+    steps:
+      - run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+      - name: Liberar espaço em disco
+        uses: easimon/maximize-build-space@v10
+        with:
+          root-reserve-mb: 6144
+          swap-size-mb: 10240
+          remove-dotnet: 'true'
+          remove-android: 'true'
+          remove-haskell: 'true'
+          remove-codeql: 'true'
+          remove-docker-images: 'true'
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+      - id: build
+        name: Compilar
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.run_id }}
+          VANADIUM_REF: ${{ inputs.vanadium }}
+          UBO_CRX_KEY: ${{ secrets.UBO_CRX_KEY }}
+          TPLUS_KEYSTORE_B64: ${{ secrets.TPLUS_KEYSTORE_B64 }}
+          TPLUS_KEYSTORE_PASS: ${{ secrets.TPLUS_KEYSTORE_PASS }}
+          TPLUS_KEY_ALIAS: ${{ secrets.TPLUS_KEY_ALIAS }}
+        run: bash plus/ci/stage.sh "${{ inputs.arch }}" 1
+      - if: steps.build.outputs.done == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk-${{ inputs.arch }}
+          path: dist/*.apk
+          retention-days: 14
+          compression-level: 0
+
+  s2:
+    name: ${{ inputs.arch }} etapa 2
+    needs: s1
+    if: needs.s1.outputs.done == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 358
+    outputs:
+      done: ${{ steps.build.outputs.done }}
+      version: ${{ steps.build.outputs.version }}
+    steps:
+      - run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+      - name: Liberar espaço em disco
+        uses: easimon/maximize-build-space@v10
+        with:
+          root-reserve-mb: 6144
+          swap-size-mb: 10240
+          remove-dotnet: 'true'
+          remove-android: 'true'
+          remove-haskell: 'true'
+          remove-codeql: 'true'
+          remove-docker-images: 'true'
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+      - id: build
+        name: Compilar
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.run_id }}
+          VANADIUM_REF: ${{ inputs.vanadium }}
+          UBO_CRX_KEY: ${{ secrets.UBO_CRX_KEY }}
+          TPLUS_KEYSTORE_B64: ${{ secrets.TPLUS_KEYSTORE_B64 }}
+          TPLUS_KEYSTORE_PASS: ${{ secrets.TPLUS_KEYSTORE_PASS }}
+          TPLUS_KEY_ALIAS: ${{ secrets.TPLUS_KEY_ALIAS }}
+        run: bash plus/ci/stage.sh "${{ inputs.arch }}" 2
+      - if: steps.build.outputs.done == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk-${{ inputs.arch }}
+          path: dist/*.apk
+          retention-days: 14
+          compression-level: 0
+
+  s3:
+    name: ${{ inputs.arch }} etapa 3
+    needs: s2
+    if: needs.s2.outputs.done == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 358
+    outputs:
+      done: ${{ steps.build.outputs.done }}
+      version: ${{ steps.build.outputs.version }}
+    steps:
+      - run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+      - name: Liberar espaço em disco
+        uses: easimon/maximize-build-space@v10
+        with:
+          root-reserve-mb: 6144
+          swap-size-mb: 10240
+          remove-dotnet: 'true'
+          remove-android: 'true'
+          remove-haskell: 'true'
+          remove-codeql: 'true'
+          remove-docker-images: 'true'
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+      - id: build
+        name: Compilar
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.run_id }}
+          VANADIUM_REF: ${{ inputs.vanadium }}
+          UBO_CRX_KEY: ${{ secrets.UBO_CRX_KEY }}
+          TPLUS_KEYSTORE_B64: ${{ secrets.TPLUS_KEYSTORE_B64 }}
+          TPLUS_KEYSTORE_PASS: ${{ secrets.TPLUS_KEYSTORE_PASS }}
+          TPLUS_KEY_ALIAS: ${{ secrets.TPLUS_KEY_ALIAS }}
+        run: bash plus/ci/stage.sh "${{ inputs.arch }}" 3
+      - if: steps.build.outputs.done == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk-${{ inputs.arch }}
+          path: dist/*.apk
+          retention-days: 14
+          compression-level: 0
+
+  s4:
+    name: ${{ inputs.arch }} etapa 4
+    needs: s3
+    if: needs.s3.outputs.done == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 358
+    outputs:
+      done: ${{ steps.build.outputs.done }}
+      version: ${{ steps.build.outputs.version }}
+    steps:
+      - run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+      - name: Liberar espaço em disco
+        uses: easimon/maximize-build-space@v10
+        with:
+          root-reserve-mb: 6144
+          swap-size-mb: 10240
+          remove-dotnet: 'true'
+          remove-android: 'true'
+          remove-haskell: 'true'
+          remove-codeql: 'true'
+          remove-docker-images: 'true'
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+      - id: build
+        name: Compilar
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.run_id }}
+          VANADIUM_REF: ${{ inputs.vanadium }}
+          UBO_CRX_KEY: ${{ secrets.UBO_CRX_KEY }}
+          TPLUS_KEYSTORE_B64: ${{ secrets.TPLUS_KEYSTORE_B64 }}
+          TPLUS_KEYSTORE_PASS: ${{ secrets.TPLUS_KEYSTORE_PASS }}
+          TPLUS_KEY_ALIAS: ${{ secrets.TPLUS_KEY_ALIAS }}
+        run: bash plus/ci/stage.sh "${{ inputs.arch }}" 4
+      - if: steps.build.outputs.done == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk-${{ inputs.arch }}
+          path: dist/*.apk
+          retention-days: 14
+          compression-level: 0
+
+  s5:
+    name: ${{ inputs.arch }} etapa 5
+    needs: s4
+    if: needs.s4.outputs.done == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 358
+    outputs:
+      done: ${{ steps.build.outputs.done }}
+      version: ${{ steps.build.outputs.version }}
+    steps:
+      - run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+      - name: Liberar espaço em disco
+        uses: easimon/maximize-build-space@v10
+        with:
+          root-reserve-mb: 6144
+          swap-size-mb: 10240
+          remove-dotnet: 'true'
+          remove-android: 'true'
+          remove-haskell: 'true'
+          remove-codeql: 'true'
+          remove-docker-images: 'true'
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+      - id: build
+        name: Compilar
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.run_id }}
+          VANADIUM_REF: ${{ inputs.vanadium }}
+          UBO_CRX_KEY: ${{ secrets.UBO_CRX_KEY }}
+          TPLUS_KEYSTORE_B64: ${{ secrets.TPLUS_KEYSTORE_B64 }}
+          TPLUS_KEYSTORE_PASS: ${{ secrets.TPLUS_KEYSTORE_PASS }}
+          TPLUS_KEY_ALIAS: ${{ secrets.TPLUS_KEY_ALIAS }}
+        run: bash plus/ci/stage.sh "${{ inputs.arch }}" 5
+      - if: steps.build.outputs.done == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk-${{ inputs.arch }}
+          path: dist/*.apk
+          retention-days: 14
+          compression-level: 0
+
+  s6:
+    name: ${{ inputs.arch }} etapa 6
+    needs: s5
+    if: needs.s5.outputs.done == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 358
+    outputs:
+      done: ${{ steps.build.outputs.done }}
+      version: ${{ steps.build.outputs.version }}
+    steps:
+      - run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+      - name: Liberar espaço em disco
+        uses: easimon/maximize-build-space@v10
+        with:
+          root-reserve-mb: 6144
+          swap-size-mb: 10240
+          remove-dotnet: 'true'
+          remove-android: 'true'
+          remove-haskell: 'true'
+          remove-codeql: 'true'
+          remove-docker-images: 'true'
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+      - id: build
+        name: Compilar
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.run_id }}
+          VANADIUM_REF: ${{ inputs.vanadium }}
+          UBO_CRX_KEY: ${{ secrets.UBO_CRX_KEY }}
+          TPLUS_KEYSTORE_B64: ${{ secrets.TPLUS_KEYSTORE_B64 }}
+          TPLUS_KEYSTORE_PASS: ${{ secrets.TPLUS_KEYSTORE_PASS }}
+          TPLUS_KEY_ALIAS: ${{ secrets.TPLUS_KEY_ALIAS }}
+        run: bash plus/ci/stage.sh "${{ inputs.arch }}" 6
+      - if: steps.build.outputs.done == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk-${{ inputs.arch }}
+          path: dist/*.apk
+          retention-days: 14
+          compression-level: 0
+
+  s7:
+    name: ${{ inputs.arch }} etapa 7
+    needs: s6
+    if: needs.s6.outputs.done == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 358
+    outputs:
+      done: ${{ steps.build.outputs.done }}
+      version: ${{ steps.build.outputs.version }}
+    steps:
+      - run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+      - name: Liberar espaço em disco
+        uses: easimon/maximize-build-space@v10
+        with:
+          root-reserve-mb: 6144
+          swap-size-mb: 10240
+          remove-dotnet: 'true'
+          remove-android: 'true'
+          remove-haskell: 'true'
+          remove-codeql: 'true'
+          remove-docker-images: 'true'
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+      - id: build
+        name: Compilar
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.run_id }}
+          VANADIUM_REF: ${{ inputs.vanadium }}
+          UBO_CRX_KEY: ${{ secrets.UBO_CRX_KEY }}
+          TPLUS_KEYSTORE_B64: ${{ secrets.TPLUS_KEYSTORE_B64 }}
+          TPLUS_KEYSTORE_PASS: ${{ secrets.TPLUS_KEYSTORE_PASS }}
+          TPLUS_KEY_ALIAS: ${{ secrets.TPLUS_KEY_ALIAS }}
+        run: bash plus/ci/stage.sh "${{ inputs.arch }}" 7
+      - if: steps.build.outputs.done == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk-${{ inputs.arch }}
+          path: dist/*.apk
+          retention-days: 14
+          compression-level: 0
+
+  result:
+    name: ${{ inputs.arch }} resultado
+    needs: [s1, s2, s3, s4, s5, s6, s7]
+    if: always()
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ needs.s1.outputs.version || needs.s2.outputs.version || needs.s3.outputs.version || needs.s4.outputs.version || needs.s5.outputs.version || needs.s6.outputs.version || needs.s7.outputs.version }}
+    steps:
+      - name: Conferir
+        run: |
+          if [ "${{ needs.s1.outputs.done == 'true' || needs.s2.outputs.done == 'true' || needs.s3.outputs.done == 'true' || needs.s4.outputs.done == 'true' || needs.s5.outputs.done == 'true' || needs.s6.outputs.done == 'true' || needs.s7.outputs.done == 'true' }}" != "true" ]; then
+            echo "::error::A compilação de ${{ inputs.arch }} não terminou."
+            exit 1
+          fi

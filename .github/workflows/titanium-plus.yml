@@ -1,0 +1,101 @@
+# Titanium+ : builds the browser for phones (arm64) and Chromebooks/PCs (x64)
+# on free GitHub runners and publishes the signed APKs as a release.
+name: Titanium+ compilar
+
+on:
+  workflow_dispatch:
+    inputs:
+      vanadium:
+        description: 'Versão do Vanadium/Chromium: vazio = a fixada no repositório, "latest" = a mais nova, ou uma tag'
+        required: false
+        default: ''
+      arm64:
+        description: 'Celular (arm64)'
+        type: boolean
+        default: true
+      x64:
+        description: 'Chromebook / PC (x86_64)'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: titanium-plus-build
+  cancel-in-progress: false
+
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    outputs:
+      ref: ${{ steps.ref.outputs.ref }}
+    steps:
+      - id: ref
+        run: |
+          ref="${{ inputs.vanadium }}"
+          if [ "$ref" = "latest" ]; then
+            ref=$(git ls-remote --tags https://github.com/GrapheneOS/Vanadium.git \
+              | awk -F/ '{print $3}' | grep -v '\^{}' | sort -V | tail -n1)
+          fi
+          echo "Vanadium: ${ref:-fixada no repositório}"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+
+  arm64:
+    needs: resolve
+    if: inputs.arm64
+    uses: ./.github/workflows/titanium-plus-arch.yml
+    with:
+      arch: arm64
+      vanadium: ${{ needs.resolve.outputs.ref }}
+    secrets: inherit
+
+  x64:
+    needs: resolve
+    if: inputs.x64
+    uses: ./.github/workflows/titanium-plus-arch.yml
+    with:
+      arch: x64
+      vanadium: ${{ needs.resolve.outputs.ref }}
+    secrets: inherit
+
+  release:
+    needs: [arm64, x64]
+    if: always() && (needs.arm64.result == 'success' || needs.x64.result == 'success')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: apk-*
+          merge-multiple: true
+          path: dist
+      - name: Publicar versão
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.arm64.outputs.version || needs.x64.outputs.version }}
+        run: |
+          ls -l dist
+          tag="v${VERSION}-plus.${{ github.run_number }}"
+          gh release create "$tag" -R "$GITHUB_REPOSITORY" \
+            --title "Titanium+ $VERSION" \
+            --notes "Titanium+ baseado no Chromium $VERSION.
+
+          - **arm64**: celulares Android.
+          - **x64**: Chromebooks (Intel/AMD) e PCs com Android.
+
+          Instale o APK da sua arquitetura por cima da versão anterior para atualizar." \
+            dist/*.apk
+
+  cleanup:
+    needs: [arm64, x64]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Apagar estados temporários de compilação
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for tag in $(gh release list -R "$GITHUB_REPOSITORY" --limit 100 --json tagName,isDraft \
+              --jq '.[] | select(.isDraft) | .tagName' | grep "^build-cache-${{ github.run_id }}-" || true); do
+            gh release delete "$tag" -R "$GITHUB_REPOSITORY" -y || true
+          done
